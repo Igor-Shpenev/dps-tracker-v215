@@ -1,0 +1,138 @@
+# ⚡ Быстрые команды для DPS Tracker v214
+
+## 📦 УСТАНОВКА
+
+# Распаковать архив
+unzip dps-tracker-v214.zip
+cd deploy-v214
+
+# Автоматическая установка
+bash install.sh
+
+# Быстрая установка
+bash quick-install.sh
+
+## 🔍 ДИАГНОСТИКА
+
+# Полная диагностика
+bash diagnose.sh
+
+# Статус PM2
+pm2 status
+
+# Логи
+pm2 logs
+pm2 logs --lines 100
+
+# Проверка сервиса
+curl http://localhost:10000/api/health
+curl https://dpstracker.ru/api/health
+
+## 🛠️ УПРАВЛЕНИЕ PM2
+
+# Запуск
+pm2 start ecosystem.config.js --env production
+
+# Перезапуск
+pm2 restart all
+
+# Остановка
+pm2 stop all
+
+# Удаление
+pm2 delete all
+
+# Мониторинг
+pm2 monit
+
+# Сохранить конфигурацию
+pm2 save
+
+## 📊 MYSQL
+
+# Войти в MySQL
+mysql -udps_bd_user -puC4rZ1tY7dTyG235S dps_bd
+
+# Показать таблицы
+mysql -udps_bd_user -puC4rZ1tY7dTyG235S dps_bd -e "SHOW TABLES;"
+
+# Проверить достижения
+mysql -udps_bd_user -puC4rZ1tY7dTyG235S dps_bd -e "SELECT COUNT(*) FROM achievements;"
+
+# Открыть Prisma Studio
+npm run db:studio
+
+# Применить миграции
+npx prisma migrate deploy
+
+# Генерация Prisma Client
+npx prisma generate
+
+# Инициализация данных
+node scripts/init-mysql-db.js
+
+## 🤖 TELEGRAM WEBHOOK
+
+# Проверить webhook
+curl "https://api.telegram.org/bot8485753789:AAGKi0KN1dV-rKUTgKFpNeI_EbTT3THBwQY/getWebhookInfo"
+
+# Установить webhook
+curl -X POST "https://api.telegram.org/bot8485753789:AAGKi0KN1dV-rKUTgKFpNeI_EbTT3THBwQY/setWebhook" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://dpstracker.ru/api/telegram-auth"}'
+
+# Удалить webhook
+curl -X POST "https://api.telegram.org/bot8485753789:AAGKi0KN1dV-rKUTgKFpNeI_EbTT3THBwQY/deleteWebhook"
+
+## ❌ ИСПРАВЛЕНИЕ ПРОБЛЕМ
+
+# Освободить порт 10000
+sudo kill -9 $(sudo lsof -ti:10000)
+
+# Проверить порт
+sudo lsof -i:10000
+netstat -tlnp | grep 10000
+
+# Полный перезапуск
+pm2 delete all
+sudo kill -9 $(sudo lsof -ti:10000)
+pm2 start ecosystem.config.js --env production
+
+# Исправление прав
+sudo chown -R dps_user:dps_user /var/www/dps_user/data/www/dpstracker.ru
+
+# Очистка npm
+npm cache clean --force
+rm -rf node_modules package-lock.json
+npm install --production --legacy-peer-deps
+
+# Перезапуск MySQL
+sudo systemctl restart mysql
+sudo systemctl status mysql
+
+## 📝 ЛОГИ
+
+# PM2 логи
+pm2 logs
+pm2 logs dps-tracker
+pm2 logs --err
+pm2 flush  # Очистить логи
+
+# Системные логи
+sudo tail -f /var/log/nginx/access.log
+sudo tail -f /var/log/nginx/error.log
+
+## 🔧 ОБСЛУЖИВАНИЕ
+
+# Резервная копия БД
+mysqldump -udps_bd_user -puC4rZ1tY7dTyG235S dps_bd > backup_$(date +%Y%m%d).sql
+
+# Восстановление БД
+mysql -udps_bd_user -puC4rZ1tY7dTyG235S dps_bd < backup_file.sql
+
+# Проверка места на диске
+df -h
+du -sh /var/www/dps_user/data/www/dpstracker.ru
+
+# Проверка памяти
+free -h

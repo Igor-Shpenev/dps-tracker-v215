@@ -1,0 +1,92 @@
+🔧 ПРАВИЛЬНЫЙ ПОРЯДОК БЛОКОВ В NGINX
+==========================================
+
+В вашем SSL блоке (server с listen 443) порядок должен быть:
+
+1️⃣ СНАЧАЛА - WebSocket (специфичный путь)
+2️⃣ ПОТОМ - Основной location / (общий путь)
+
+==========================================
+ПРАВИЛЬНАЯ СТРУКТУРА:
+==========================================
+
+server {
+    server_name dpstracker.ru www.dpstracker.ru;
+    # ... SSL настройки ...
+
+    # ✅ 1. WebSocket - ПЕРВЫМ (самый специфичный путь)
+    location /ws/ {
+        proxy_pass http://localhost:3002;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # ✅ 2. Статические файлы и основное приложение - ВТОРЫМ
+    location / {
+        location ~* ^.+\.(jpg|jpeg|gif|png|svg|js|css|mp3|ogg|mpe?g|avi|zip|gz|bz2?|rar|swf|webp|woff|woff2)$ {
+            expires 24h;
+            try_files $uri $uri/ @fallback;
+        }
+        location / {
+            try_files /does_not_exists @fallback;
+        }
+    }
+
+    # ✅ 3. Fallback для Next.js - ТРЕТЬИМ
+    location @fallback {
+        include /etc/nginx/vhosts-resources/dpstracker.ru/dynamic/*.conf;
+        proxy_pass http://127.0.0.1:10000;
+        proxy_redirect http://127.0.0.1:10000 /;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $server_port;
+        access_log off;
+    }
+}
+
+==========================================
+ПОЧЕМУ ТАКОЙ ПОРЯДОК:
+==========================================
+
+1. Nginx обрабатывает location по СПЕЦИФИЧНОСТИ:
+   - /ws/socket.io/something → попадет в location /ws/
+   - /api/markers → попадет в location /
+   - /index.html → попадет в location /
+
+2. Более специфичные пути ПЕРЕД общими = лучше читаемость
+
+3. Избегаем потенциальных конфликтов с try_files
+
+==========================================
+ЧТО СДЕЛАТЬ:
+==========================================
+
+Вариант 1: Просто поменять /socket.io/ на /ws/
+   - Если работает - оставьте как есть
+   - Nginx достаточно умный, чтобы выбрать правильный блок
+
+Вариант 2: Переместить блок WebSocket ПЕРЕД location /
+   - Более правильно и безопасно
+   - Лучше для будущих изменений
+
+==========================================
+РЕКОМЕНДАЦИЯ:
+==========================================
+
+1. Сначала просто замените /socket.io/ на /ws/
+2. Проверьте что работает
+3. Если все ОК - можно оставить как есть
+4. Если будут проблемы - переместите блок вверх
+
+Главное - ПУТЬ ДОЛЖЕН БЫТЬ /ws/, а не /socket.io/

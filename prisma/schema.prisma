@@ -1,0 +1,264 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"  // Production database
+  url      = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+// Users table
+model User {
+  id               String    @id @default(uuid())
+  telegramId       String?   @unique @map("telegram_id")
+  username         String    @unique
+  firstName        String    @map("first_name")
+  lastName         String?   @map("last_name")
+  avatarUrl        String?   @map("avatar_url")
+  level            Int       @default(1)
+  totalXp          Int       @default(0) @map("total_xp")
+  currentXp        Int       @default(0) @map("current_xp")
+  rank             String    @default("Новичок")
+  reliabilityScore Int       @default(50) @map("reliability_score")
+  language         String    @default("ru") // Язык пользователя (ru, en)
+  lastActive       DateTime? @map("last_active") // Последняя активность
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  markers           Marker[]
+  confirmations     MarkerConfirmation[]
+  achievements      UserAchievement[]
+  dailyQuests       DailyQuest[]
+  routes           Route[]
+  pushSubscriptions PushSubscription[]
+
+  @@map("users")
+  @@index([username])
+  @@index([telegramId])
+  @@index([totalXp])
+}
+
+// Markers table
+model Marker {
+  id          String    @id @default(uuid())
+  type        MarkerType
+  subtype     String?
+  lat         Float
+  lng         Float
+  description String?
+  userId      String    @map("user_id")
+  city        String?
+  reliability Int       @default(50)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  // Relations
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  confirmations MarkerConfirmation[]
+
+  @@map("markers")
+  @@index([userId])
+  @@index([type])
+  @@index([city])
+  @@index([createdAt])
+  @@index([lat, lng])
+}
+
+// Marker confirmations table
+model MarkerConfirmation {
+  id        String   @id @default(uuid())
+  markerId  String   @map("marker_id")
+  userId    String   @map("user_id")
+  action    ConfirmationAction
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  marker Marker @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([markerId, userId])
+  @@map("marker_confirmations")
+  @@index([markerId])
+  @@index([userId])
+}
+
+// Achievements table
+model Achievement {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String
+  icon        String
+  points      Int
+  category    String
+  requirement Int
+  rarity      AchievementRarity
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+  @@index([category])
+  @@index([rarity])
+}
+
+// User achievements table
+model UserAchievement {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  achievementId String   @map("achievement_id")
+  progress     Int       @default(0)
+  unlocked     Boolean   @default(false)
+  unlockedAt   DateTime? @map("unlocked_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+  @@index([userId])
+  @@index([achievementId])
+}
+
+// Daily quests table
+model DailyQuest {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  questName   String   @map("quest_name")
+  description String
+  reward      Int
+  progress    Int      @default(0)
+  target      Int
+  completed   Boolean  @default(false)
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("daily_quests")
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Routes table
+model Route {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  name          String
+  points        String   // JSON stored as string for SQLite compatibility
+  color         String   @default("#3b82f6")
+  notifications Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("routes")
+  @@index([userId])
+}
+
+// Push subscriptions table
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  endpoint  String   @unique
+  keys      String   // JSON stored as string for SQLite compatibility
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_subscriptions")
+  @@index([userId])
+}
+
+// City statistics table
+model CityStats {
+  id              String   @id @default(uuid())
+  cityName        String   @unique @map("city_name")
+  selectionCount  Int      @default(1) @map("selection_count")
+  lastSelectedAt  DateTime @default(now()) @map("last_selected_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("city_stats")
+  @@index([selectionCount])
+  @@index([lastSelectedAt])
+}
+
+// Notifications table
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  markerId    String?          @map("marker_id")
+  type        NotificationType
+  markerType  String           @map("marker_type")
+  location    String
+  routeName   String           @map("route_name")
+  sentAt      DateTime         @default(now()) @map("sent_at")
+  dayOfWeek   String           @map("day_of_week")
+  hour        Int
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@map("notifications")
+  @@index([userId])
+  @@index([sentAt])
+  @@index([dayOfWeek])
+  @@index([hour])
+  @@index([markerType])
+}
+
+// User notification settings table
+model UserNotificationSettings {
+  id                String   @id @default(uuid())
+  userId            String   @unique @map("user_id")
+  monitoringEnabled Boolean  @default(false) @map("monitoring_enabled")
+  intervalSeconds   Int      @default(300) @map("interval_seconds")
+  detectionRadius   Int      @default(500) @map("detection_radius")
+  filters           String   @default("{\"dps\":true,\"accident\":true,\"cameras\":true,\"other\":true}") // JSON
+  timeSettings      String   @default("{\"enabled\":false,\"quietHours\":{\"start\":\"22:00\",\"end\":\"08:00\"},\"activeDays\":{\"monday\":true,\"tuesday\":true,\"wednesday\":true,\"thursday\":true,\"friday\":true,\"saturday\":true,\"sunday\":true}}") // JSON
+  pushEnabled       Boolean  @default(false) @map("push_enabled")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("user_notification_settings")
+  @@index([userId])
+}
+
+// Enums
+enum MarkerType {
+  dps
+  accident
+  sos
+  other
+  beer_store
+}
+
+enum AchievementRarity {
+  common
+  rare
+  epic
+  legendary
+}
+
+enum ConfirmationAction {
+  confirm
+  cancel
+}
+
+enum NotificationType {
+  appeared
+  disappeared
+}

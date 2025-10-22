@@ -1,0 +1,53 @@
+🔧 ТОЧНОЕ ИСПРАВЛЕНИЕ ДЛЯ ВАШЕГО NGINX
+==========================================
+
+1. Откройте конфигурацию Nginx:
+   nano /etc/nginx/vhosts-resources/dpstracker.ru/dynamic/*.conf
+
+   ИЛИ если там нет, то основной файл:
+   nano /var/www/dps_user/data/conf/web/nginx.ssl.conf
+
+2. Найдите строку (она в конце файла в блоке server с SSL):
+
+   location /socket.io/ {
+
+3. Замените на:
+
+   location /ws/ {
+
+4. Полный правильный блок должен выглядеть так:
+
+location /ws/ {
+    proxy_pass http://localhost:3002;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+
+    # Таймауты для WebSocket
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 60s;
+}
+
+5. Сохраните файл (Ctrl+O, Enter, Ctrl+X)
+
+6. Проверьте конфигурацию:
+   nginx -t
+
+7. Перезагрузите Nginx:
+   systemctl reload nginx
+
+8. Проверьте WebSocket:
+   curl -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" http://localhost:3002/ws/socket.io/
+
+==========================================
+
+ВАЖНО! Изменение только одно:
+location /socket.io/  →  location /ws/
+
+Все остальное оставьте как есть!

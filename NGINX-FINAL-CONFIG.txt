@@ -1,0 +1,143 @@
+🔥 ФИНАЛЬНАЯ КОНФИГУРАЦИЯ NGINX ДЛЯ DPSTRACKER.RU
+========================================================
+
+⚠️ ВАЖНО: Эта конфигурация должна быть в блоке server { } с listen 443 ssl
+
+========================================================
+ВСТАВЬТЕ ЭТИ БЛОКИ В ВАШУ КОНФИГУРАЦИЮ:
+========================================================
+
+# 1️⃣ WebSocket прокси - ДОЛЖЕН БЫТЬ ПЕРВЫМ (до location /)
+location /ws/ {
+    proxy_pass http://127.0.0.1:3002;
+    proxy_http_version 1.1;
+
+    # Обязательные заголовки для WebSocket
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+
+    # Стандартные заголовки прокси
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Таймауты для длительных соединений
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 86400s;
+
+    # Отключаем буферизацию для real-time
+    proxy_buffering off;
+
+    # Отключаем кеширование
+    proxy_cache off;
+}
+
+# 2️⃣ Socket.IO polling fallback
+location /socket.io/ {
+    proxy_pass http://127.0.0.1:3002;
+    proxy_http_version 1.1;
+
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    proxy_buffering off;
+    proxy_cache off;
+}
+
+# 3️⃣ Основное приложение Next.js (ПОСЛЕ WebSocket блоков)
+# Если у вас уже есть location / - оставьте его как есть
+# Если нет - добавьте этот блок:
+
+location / {
+    proxy_pass http://127.0.0.1:10000;
+    proxy_http_version 1.1;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 60s;
+}
+
+========================================================
+📝 ПРОВЕРОЧНЫЙ ЧЕКЛИСТ:
+========================================================
+
+1. ✅ WebSocket блок ПЕРЕД основным location /
+2. ✅ Путь /ws/ для WebSocket
+3. ✅ Путь /socket.io/ для polling fallback
+4. ✅ proxy_http_version 1.1
+5. ✅ Заголовки Upgrade и Connection
+6. ✅ proxy_buffering off
+7. ✅ Порт 3002 для WebSocket сервера
+8. ✅ Порт 10000 для Next.js приложения
+
+========================================================
+🚀 КОМАНДЫ ДЛЯ ПРИМЕНЕНИЯ:
+========================================================
+
+# 1. Проверка конфигурации nginx
+sudo nginx -t
+
+# 2. Перезагрузка nginx
+sudo systemctl reload nginx
+
+# 3. Проверка WebSocket сервера
+pm2 status websocket-server
+
+# 4. Перезапуск WebSocket сервера
+pm2 restart websocket-server
+
+# 5. Проверка логов
+pm2 logs websocket-server --lines 50
+
+========================================================
+🔍 ТЕСТИРОВАНИЕ:
+========================================================
+
+# 1. Проверка WebSocket подключения
+curl -I https://dpstracker.ru/ws/socket.io/?EIO=4&transport=polling
+
+# 2. Должен вернуть статус 200 OK
+
+# 3. В браузере откройте консоль и проверьте:
+# - Нет ошибок 404 или 504
+# - WebSocket Status показывает "Connected"
+
+========================================================
+⚠️ РАСПРОСТРАНЕННЫЕ ОШИБКИ:
+========================================================
+
+❌ НЕ ставьте location /ws/ ПОСЛЕ location /
+❌ НЕ забывайте proxy_http_version 1.1
+❌ НЕ забывайте proxy_buffering off
+❌ НЕ используйте trailing slash в proxy_pass (http://127.0.0.1:3002 а не :3002/)
+
+========================================================
+✅ ПРАВИЛЬНАЯ ПОСЛЕДОВАТЕЛЬНОСТЬ В КОНФИГЕ:
+========================================================
+
+server {
+    server_name dpstracker.ru www.dpstracker.ru;
+    listen 443 ssl;
+
+    # SSL сертификаты...
+
+    # 1. WebSocket - ПЕРВЫМ
+    location /ws/ { ... }
+
+    # 2. Socket.IO polling - ВТОРЫМ
+    location /socket.io/ { ... }
+
+    # 3. Основное приложение - ПОСЛЕДНИМ
+    location / { ... }
+}

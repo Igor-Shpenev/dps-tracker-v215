@@ -1,0 +1,7 @@
+[build]
+  command = "DATABASE_URL='file:./dev.db' npm install --legacy-peer-deps && DATABASE_URL='file:./dev.db' npx prisma generate && DATABASE_URL='file:./dev.db' npm run build"
+  functions = ".netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20.19.0"
+  DATABASE_URL = "file:./dev.db"
